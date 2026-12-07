@@ -14,7 +14,9 @@ dependencies = [
     "csscompressor>=0.9.5",
     "pandas (>=2.3.2,<3.0.0)",
     "duckdb==1.4.3",
-    "litellm==1.95.1",
+    # 1.103.2: GHSA-7hp6-4w63-5g45 (CVE-2026-114612) is fixed from 1.103.1; 1.104+ caps filelock<4,
+    # below the floor the image holds for filelock's own advisories (PR-Foundry/framework#405)
+    "litellm==1.103.2",
     "json-repair>=0.30",
 ]
 
