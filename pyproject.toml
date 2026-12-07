@@ -16,7 +16,7 @@ dependencies = [
     "duckdb==1.4.3",
     # >=1.103.1: GHSA-7hp6-4w63-5g45 (CVE-2026-114612) is fixed from 1.103.1; <1.104: 1.104+ caps
     # filelock<4, below the floor the image holds for filelock's own advisories. A range, not an
-    # exact pin, so frappe's own litellm pin can move within 1.103.x (PR-Foundry/framework#405)
+    # exact pin, so a later sync that pins litellm elsewhere can still resolve (PR-Foundry/framework#405)
     "litellm>=1.103.1,<1.104",
     "json-repair>=0.30",
 ]
