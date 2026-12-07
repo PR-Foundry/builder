@@ -1,9 +1,11 @@
-import { version } from "lucide-static/package.json";
+// Default import: a named JSON import breaks the production build under
+// vite-plugin-pwa's Rollup pass (PR-Foundry/framework#407).
+import lucideStatic from "lucide-static/package.json";
 
 const ICON_NAME = /^[a-z0-9-]+$/;
 const iconCache = new Map<string, Promise<string | undefined>>();
 // the installed version, which frappe-ui builds the editor's own icons from
-const iconBaseUrl = `https://unpkg.com/lucide-static@${version}/icons/`;
+const iconBaseUrl = `https://unpkg.com/lucide-static@${lucideStatic.version}/icons/`;
 
 export const loadRuntimeLucideIcon = (name: string) => {
 	if (!name.startsWith("lucide-")) return;
