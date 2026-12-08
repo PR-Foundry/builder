@@ -300,6 +300,24 @@ def remove_unsafe_fields(fields):
 	return [f for f in fields if "(" not in f]
 
 
+def call_registered_page_method(method: str, **kwargs):
+	"""`frappe.call` for page scripts when server scripts are disabled.
+
+	Only dotted paths an installed app lists in the `builder_page_data_methods` hook are
+	callable; frappe's own whitelist/guest checks then still apply, as the visiting user.
+	(framework#411, #386: stock safer_exec has no `frappe.call`, and server scripts stay off.)
+	"""
+	allowed = set(frappe.get_hooks("builder_page_data_methods"))
+	if not isinstance(method, str) or method not in allowed:
+		frappe.throw(
+			f"{method} is not registered in the builder_page_data_methods hook",
+			frappe.PermissionError,
+		)
+	from frappe.utils.safe_exec import call_whitelisted_function
+
+	return call_whitelisted_function(method, **kwargs)
+
+
 def get_safer_globals():
 	safe_globals = get_safe_globals()
 
@@ -327,6 +345,7 @@ def get_safer_globals():
 			make_get_request=make_safe_get_request,
 			get_doc=get_doc_as_dict,
 			get_cached_doc=get_cached_doc_as_dict,
+			call=call_registered_page_method,
 			_=frappe._,
 			session=safe_globals["frappe"]["session"],
 		),
