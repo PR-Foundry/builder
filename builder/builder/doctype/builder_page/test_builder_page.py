@@ -2,6 +2,7 @@
 # See license.txt
 
 
+import unittest
 from unittest.mock import patch
 
 import frappe
@@ -2485,3 +2486,40 @@ def get_html_for(html, type, value, index=None, only_content=False, list_all=Fal
 
 def get_app_page_data(page):
 	return {"page_id": page.name, "title": "from app"}
+
+
+class TestHeadingBlocksDoNotNest(unittest.TestCase):
+	"""PR-Foundry/framework#418: a heading block whose stored text is itself a heading.
+
+	The page rendered <h1 class="…"><h1>text</h1></h1>; the browser closes the outer tag at the
+	inner one, so the published text lost the block's classes and styles."""
+
+	def render(self, element, inner_html):
+		import bs4 as bs
+
+		from builder.builder.doctype.builder_page.builder_page import add_inner_html_content
+
+		soup = bs.BeautifulSoup("", "html.parser")
+		tag = soup.new_tag(element)
+		soup.append(tag)
+		add_inner_html_content(tag, {"innerHTML": inner_html}, {"font_map": {}})
+		return str(tag)
+
+	def test_a_heading_inside_a_heading_block_is_unwrapped(self):
+		self.assertEqual(self.render("h1", "<h1>Move your body.</h1>"), "<h1>Move your body.</h1>")
+
+	def test_inline_markup_survives_and_paragraphs_become_line_breaks(self):
+		self.assertEqual(
+			self.render("h3", "<h3>Is your <em>honey</em></h3><p>pure?</p>"),
+			"<h3>Is your <em>honey</em><br/>pure?</h3>",
+		)
+
+	def test_text_before_the_first_wrapper_is_kept_apart(self):
+		self.assertEqual(self.render("h2", "A little <p>sweetness</p>"), "<h2>A little <br/>sweetness</h2>")
+
+	def test_a_comment_or_an_existing_break_adds_no_extra_break(self):
+		self.assertEqual(self.render("h2", "<!-- x --><p>a</p>"), "<h2><!-- x -->a</h2>")
+		self.assertEqual(self.render("h2", "text<br/><p>x</p>"), "<h2>text<br/>x</h2>")
+
+	def test_a_container_block_keeps_its_paragraphs(self):
+		self.assertEqual(self.render("div", "<p>one</p><p>two</p>"), "<div><p>one</p><p>two</p></div>")
