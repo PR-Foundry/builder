@@ -198,15 +198,17 @@ const getInnerHTML = (editor: Editor | null) => {
 		return "";
 	}
 	let innerHTML = editor.isEmpty ? "" : editor.getHTML();
-	if (
-		props.block.isHeader() &&
-		!(
-			editor.isActive("heading", { level: 1 }) ||
-			editor.isActive("heading", { level: 2 }) ||
-			editor.isActive("heading", { level: 3 })
-		)
-	) {
-		innerHTML = editor?.getText();
+	// Also when the content is a heading node (pasted, or typed as "# "): PR-Foundry/framework#418.
+	if (props.block.isHeader()) {
+		// A header block must not carry block-level boxes (<p>/<h*>) inside its own tag. Falling back
+		// to editor.getText() achieved that by destroying every <em>/<strong>/<a>/<br> the client had
+		// — and this path runs on merely OPENING the page, so it corrupted content nobody edited.
+		// Unwrap the block wrappers instead and keep the inline markup; a paragraph boundary becomes
+		// a line break rather than two words run together. OA-Method/framework#110.
+		innerHTML = innerHTML
+			.replace(/<\/p>\s*<p[^>]*>/gi, "<br>")
+			.replace(/<\/?p[^>]*>/gi, "")
+			.replace(/<\/?h[1-6][^>]*>/gi, "");
 	}
 	// a lone attribute-less <p> wrapper is redundant inside the block's own tag
 	// (and a block box inside inline elements like span/a breaks their layout)

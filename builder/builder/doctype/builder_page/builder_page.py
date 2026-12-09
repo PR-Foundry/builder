@@ -1204,10 +1204,41 @@ def add_inner_html_content(tag: bs.Tag, block: dict, state: dict, ancestor_font:
 		if not isinstance(inner_content, (str, bytes)):
 			inner_content = str(inner_content)
 		inner_soup = bs.BeautifulSoup(inner_content, "html.parser")
+		if tag.name in HEADING_TAGS:
+			unwrap_block_wrappers(inner_soup)
 		set_fonts_from_html(inner_soup, state["font_map"])
 		set_italics_from_html(inner_soup, state["font_map"], ancestor_font)
 		if inner_soup.contents:
 			tag.append(inner_soup)
+
+
+# A heading may not contain a <p> or <h1>-<h6>: the browser's parser closes the heading at the
+# inner tag, so the text lands outside the block, without its classes and styles. The editor
+# builds the DOM directly and keeps the nesting, so the block looks right there and wrong only
+# once published. (A p block is already rendered as a div.) PR-Foundry/framework#418.
+HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+BLOCK_WRAPPERS = HEADING_TAGS | {"p"}
+
+
+def unwrap_block_wrappers(soup) -> None:
+	"""Unwrap top-level <p>/<h*> in a heading block's HTML, keeping their inline content.
+
+	A wrapper that follows other content starts a new line (<br>), as the editor does."""
+	for wrapper in [child for child in soup.contents if getattr(child, "name", None) in BLOCK_WRAPPERS]:
+		before = content_before(wrapper)
+		if before is not None and before.name != "br":
+			wrapper.insert_before(soup.new_tag("br"))
+		wrapper.unwrap()
+
+
+def content_before(node):
+	"""The nearest earlier sibling that renders something, or None (comments and blank text skipped)."""
+	for sibling in node.previous_siblings:
+		if isinstance(sibling, bs.Comment):
+			continue
+		if sibling.name or str(sibling).strip():
+			return sibling
+	return None
 
 
 def set_italics_from_html(soup, font_map, ancestor_font: str | None = None):
