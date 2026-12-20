@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.desk.form.load import getdoc
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 from frappe.website.serve import get_response, get_response_content
 
@@ -71,7 +71,7 @@ def insert_page(route, heading):
 	).insert()
 
 
-class TestBuilderPage(FrappeTestCase):
+class TestBuilderPage(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		cls.page = frappe.get_doc(
@@ -151,6 +151,23 @@ class TestBuilderPage(FrappeTestCase):
 		self.assertIn('data-prefers-color-scheme="dark"', html_tag)
 		self.assertIs(frappe.local.form_dict, form_dict)
 		self.assertNotIn("prefers_color_scheme", frappe.form_dict)
+
+	def test_get_preview_html_fills_a_dynamic_route_with_the_given_values(self):
+		page = frappe.get_doc(
+			{
+				"doctype": "Builder Page",
+				"page_title": "Preview Values",
+				"route": "/preview-values/<slug>",
+				"page_data_script": "data.title = 'Partner ' + (frappe.form_dict.slug or 'none')",
+			}
+		).insert()
+		form_dict = frappe.local.form_dict
+
+		html = page.get_preview_html(route_variables={"slug": "acme"})
+
+		self.assertIn("<title>Partner acme</title>", html)
+		self.assertIs(frappe.local.form_dict, form_dict)
+		self.assertNotEqual(frappe.form_dict.get("slug"), "acme")
 
 	def test_onload(self):
 		getdoc("Builder Page", self.page.name)

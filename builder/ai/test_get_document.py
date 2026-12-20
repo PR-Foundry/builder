@@ -1,7 +1,7 @@
 import json
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from builder.ai.agent.tools.data import CODE_FIELD_CAP, FIELD_CAP, get_document, query_records
 
@@ -10,7 +10,7 @@ def read(request: dict):
 	return json.loads(get_document(None, request))
 
 
-class TestGetDocument(FrappeTestCase):
+class TestGetDocument(IntegrationTestCase):
 	def test_returns_code_fields_nearly_whole(self):
 		style = "\n".join(f".rule-{i} {{ color: red; }}" for i in range(200))
 		frappe.db.set_single_value("Builder Settings", "style", style)
@@ -26,7 +26,7 @@ class TestGetDocument(FrappeTestCase):
 		self.assertIn("no field 'no_such_field'", out["no_such_field"])
 
 
-class TestQueryRecords(FrappeTestCase):
+class TestQueryRecords(IntegrationTestCase):
 	def test_bounds_page_block_trees_and_long_values(self):
 		page = frappe.get_doc(
 			{
@@ -51,8 +51,19 @@ class TestQueryRecords(FrappeTestCase):
 		self.assertIn(f"read_page('{page.name}')", rows[0]["draft_blocks"])
 		self.assertLessEqual(len(rows[0]["meta_description"]), FIELD_CAP + 1)
 
+	def test_names_an_unknown_field_and_the_fields_to_use_instead(self):
+		page = frappe.get_doc({"doctype": "Builder Page", "page_title": "Field Probe"}).insert()
+		request = {"doctype": "Builder Page", "filters": {"name": page.name}}
 
-class TestQueryRecordsPaging(FrappeTestCase):
+		refused = json.loads(query_records(None, {**request, "fields": ["name", "title"]}))
+		rows = json.loads(query_records(None, {**request, "fields": ["name", "page_title"]}))
+
+		self.assertIn("no field 'title' on Builder Page", refused["error"])
+		self.assertIn("page_title", refused["error"])
+		self.assertEqual(rows, [{"name": page.name, "page_title": "Field Probe"}])
+
+
+class TestQueryRecordsPaging(IntegrationTestCase):
 	def query(self, **args):
 		filters = {"page_title": ["like", "Paging Probe %"]}
 		return json.loads(query_records(None, {"doctype": "Builder Page", "filters": filters, **args}))
